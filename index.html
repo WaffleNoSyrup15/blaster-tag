@@ -386,19 +386,24 @@ setInterval(()=>{if(kick){kick=kick<1?0:kick*.86;tilt()}},30);
 function joinRoom(code){
   const hostId="colorblaster-v1-"+code;
   let peer,link,isHost=false,cb=()=>{},mine={},heard=0,gone=false,guests=new Map();
+  const status=t=>{const el=document.getElementById("rm");if(el)el.textContent="v2 | Room: "+code+" | "+t};
   const safe=(c,m)=>{try{c.open&&c.send(m)}catch(e){}};
   function open(){
     if(gone)return;
     if(peer)peer.destroy();
+    status("Connecting...");
     guests=new Map();link=null;isHost=true;heard=Date.now();
     peer=new Peer(hostId);
     const p=peer;
     p.on("connection",c=>{c.on("data",d=>guests.set(c,{d,t:Date.now()}));c.on("close",()=>guests.delete(c))});
     p.on("error",e=>{
-      if(p!==peer||e.type!=="unavailable-id")return;
+      if(p!==peer)return;
+      if(e.type!=="unavailable-id"){status("Error: "+e.type);return}
       p.destroy();isHost=false;heard=Date.now();peer=new Peer();
       const q=peer;
-      q.on("open",()=>{link=q.connect(hostId);link.on("data",list=>{heard=Date.now();cb(list.map(presence=>({presence})))})});
+      status("Found room, joining...");
+      q.on("error",e=>status("Error: "+e.type));
+      q.on("open",()=>{link=q.connect(hostId);link.on("data",list=>{heard=Date.now();status("Joined, players: "+list.length);cb(list.map(presence=>({presence})))})});
     });
   }
   const timer=setInterval(()=>{
@@ -408,10 +413,11 @@ function joinRoom(code){
       const list=[mine,...[...guests.values()].map(v=>v.d)];
       for(const c of guests.keys())safe(c,list);
       cb(list.map(presence=>({presence})));
+      if(peer.open)status("Hosting, players: "+list.length);
       if(peer.disconnected&&!peer.destroyed)peer.reconnect();
     }else{
       if(link)safe(link,mine);
-      if(now-heard>6000)open();
+      if(now-heard>20000)open();
     }
   },500);
   open();

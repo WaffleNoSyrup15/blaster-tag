@@ -180,11 +180,14 @@ function aim(size,cols=COL){
   const d=cx.getImageData(0,0,24,24).data,n=cols.map(()=>0);
   for(let i=0;i<d.length;i+=4){
     const r=d[i],gr=d[i+1],b=d[i+2],M=Math.max(r,gr,b),D=M-Math.min(r,gr,b);
-    if(M<45||D/M<.42)continue;
+    if(M<30||D/M<.22)continue;
     let h=60*(M===r?(gr-b)/D:M===gr?(b-r)/D+2:(r-gr)/D+4);if(h<0)h+=360;
-    let best=-1,near=22;cols.forEach((c,k)=>{const q=Math.min(Math.abs(h-c[2]),360-Math.abs(h-c[2]));if(q<near){near=q;best=k}});if(best>=0)n[best]++;
+    const sat=D/M,warm=h<45||h>=340;
+    if(sat<(warm?.45:h<70?.4:.22))continue;
+    const name=h<12||h>=340?"Red":h<45?"Orange":h<70?"Yellow":h<175?"Green":h<255?"Blue":"Purple";
+    const best=cols.findIndex(c=>c[0]===name);if(best>=0)n[best]++;
   }
-  const k=n.indexOf(Math.max(...n));return n[k]>576*.12?k:-1;
+  const k=n.indexOf(Math.max(...n));return n[k]>576*(cols===COL?.06:.2)?k:-1;
 }
 function reload(){if(busy)return;busy=true;say("Reloading");setTimeout(()=>{ammo=GUNS[g].ammo;busy=false;draw()},1500)}
 $("fire").onpointerdown=()=>{
@@ -386,7 +389,7 @@ setInterval(()=>{if(kick){kick=kick<1?0:kick*.86;tilt()}},30);
 function joinRoom(code){
   const hostId="colorblaster-v1-"+code;
   let peer,link,isHost=false,cb=()=>{},mine={},heard=0,gone=false,guests=new Map();
-  const status=t=>{const el=document.getElementById("rm");if(el)el.textContent="v4 | Room: "+code+" | "+t};
+  const status=t=>{const el=document.getElementById("rm");if(el)el.textContent="v5 | Room: "+code+" | "+t};
   const safe=(c,m)=>{try{c.open&&c.send(m)}catch(e){}};
   function open(){
     if(gone)return;

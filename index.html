@@ -15,7 +15,7 @@ h1{font-size:2.6rem;line-height:1;margin:8px 0 12px}
 input,button{font:inherit;border:0;border-radius:12px;padding:14px}
 input{width:100%}
 button{background:#ffd23f;color:#17132b;font-weight:800}
-.row{display:flex;gap:8px;margin:12px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
 .row button{flex:1;border:4px solid transparent}
 .row button.on{border-color:#fff}
 #hud{display:none;flex-direction:column;justify-content:space-between;text-shadow:0 1px 4px #000}
@@ -52,7 +52,7 @@ button{background:#ffd23f;color:#17132b;font-weight:800}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-const COL=[["Red","#e8192c",355],["Green","#1fbf4a",125],["Blue","#1565ff",218],["Pink","#ff2bb0",318]];
+const COL=[["Red","#e8192c",355],["Green","#1fbf4a",125],["Blue","#1565ff",218],["Purple","#8e2de2",275],["Orange","#ff7a00",28]];
 const GUNS=[{n:"Pistol",ammo:8,dmg:20,wait:350,size:20,f:600},{n:"Scatter",ammo:3,dmg:40,wait:900,size:44,f:180},{n:"Rifle",ammo:20,dmg:10,wait:150,size:14,f:900},{n:"Sniper",ammo:3,dmg:60,wait:1500,size:7,f:1400}];
 // [x,y,width,height,color,tilt]; the first part is the barrel
 const K="#2b2e33",S="#8b929c",D="#17181b",W="#7a4a28",T="#8a7b5a";
@@ -70,9 +70,9 @@ const cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequen
 
 COL.forEach((c,i)=>{const b=document.createElement("button");b.textContent=c[0];b.style.cssText="background:"+c[1]+";color:#fff";if(!i)b.className="on";b.onclick=()=>{me.c=i;[...$("colors").children].forEach(x=>x.className=x===b?"on":"")};$("colors").append(b)});
 
-// Match modes. Red and pink attack; green and blue defend.
+// Match modes. Red, purple and orange attack; green and blue defend.
 let match=null,over="",hold=0;
-const bomb=()=>match&&match.mode==="bomb",attacker=c=>c===0||c===3;
+const bomb=()=>match&&match.mode==="bomb",attacker=c=>c===0||c===3||c===4;
 function resetMatch(){match=null;over="";hold=0;me.match=me.m=me.plant=me.defuse=null;$("clock").textContent="";$("obj").hidden=true}
 $("start").onclick=()=>{if(match&&!over)return say("Match already running");me.match={id:Date.now(),mode:$("mode").value};tick()};
 $("obj").onpointerdown=()=>{if(!down&&!over)hold=Date.now()};
@@ -103,7 +103,7 @@ function tick(){
   const att=attacker(me.c),btn=$("obj");
   btn.hidden=!bomb()||!!over||down||(att?!!plant:!plant);
   if(hold&&!btn.hidden){
-    if(aim(60,[["Yellow","",50]])!==0){hold=now;say("Aim at the yellow paper")}
+    if(aim(60,[["Yellow","",56]])!==0){hold=now;say("Aim at the yellow paper")}
     else if(now-hold>=(att?4000:6000)){me[att?"plant":"defuse"]=now;hold=0;send();beep(500,.4)}
   }
   btn.textContent=(att?"Hold to plant":"Hold to defuse")+(hold?" "+Math.ceil(((att?4000:6000)-(now-hold))/1000):"");
@@ -180,11 +180,11 @@ function aim(size,cols=COL){
   const d=cx.getImageData(0,0,24,24).data,n=cols.map(()=>0);
   for(let i=0;i<d.length;i+=4){
     const r=d[i],gr=d[i+1],b=d[i+2],M=Math.max(r,gr,b),D=M-Math.min(r,gr,b);
-    if(M<70||D/M<.55)continue;
+    if(M<45||D/M<.42)continue;
     let h=60*(M===r?(gr-b)/D:M===gr?(b-r)/D+2:(r-gr)/D+4);if(h<0)h+=360;
-    cols.forEach((c,k)=>{if(Math.min(Math.abs(h-c[2]),360-Math.abs(h-c[2]))<18)n[k]++});
+    let best=-1,near=22;cols.forEach((c,k)=>{const q=Math.min(Math.abs(h-c[2]),360-Math.abs(h-c[2]));if(q<near){near=q;best=k}});if(best>=0)n[best]++;
   }
-  const k=n.indexOf(Math.max(...n));return n[k]>576*.25?k:-1;
+  const k=n.indexOf(Math.max(...n));return n[k]>576*.12?k:-1;
 }
 function reload(){if(busy)return;busy=true;say("Reloading");setTimeout(()=>{ammo=GUNS[g].ammo;busy=false;draw()},1500)}
 $("fire").onpointerdown=()=>{
@@ -386,7 +386,7 @@ setInterval(()=>{if(kick){kick=kick<1?0:kick*.86;tilt()}},30);
 function joinRoom(code){
   const hostId="colorblaster-v1-"+code;
   let peer,link,isHost=false,cb=()=>{},mine={},heard=0,gone=false,guests=new Map();
-  const status=t=>{const el=document.getElementById("rm");if(el)el.textContent="v2 | Room: "+code+" | "+t};
+  const status=t=>{const el=document.getElementById("rm");if(el)el.textContent="v4 | Room: "+code+" | "+t};
   const safe=(c,m)=>{try{c.open&&c.send(m)}catch(e){}};
   function open(){
     if(gone)return;
